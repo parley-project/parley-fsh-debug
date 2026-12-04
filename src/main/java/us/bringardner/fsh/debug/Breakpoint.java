@@ -91,11 +91,16 @@ public class Breakpoint {
 	public void setHitCount(boolean isHitCount) {
 		this.isHitCount = isHitCount;
 	}
-	/** When it stops, for the Breakpoints tables: "when [ $i -gt 3 ]", "from hit 5", both, or "" (every time). */
+	/** When it stops, for the Breakpoints tables: "when [ $i -gt 3 ]", "from hit 5", both, or "" (every time); a log point says "logs "message"" first. */
 	public String stopsText() {
 		String when = hasCondition() ? "when "+condition.trim() : "";
 		String hit = hasHitCount() ? "from hit "+targetHitCount : "";
-		return when.isEmpty() || hit.isEmpty() ? when+hit : when+", "+hit;
+		String text = when.isEmpty() || hit.isEmpty() ? when+hit : when+", "+hit;
+		if( hasLogMessage() ) {
+			String log = "logs \""+logMessage.trim()+"\"";
+			return text.isEmpty() ? log : log+", "+text;
+		}
+		return text;
 	}
 
 	/** What the hit count means, for the dialogs' tooltips. */
