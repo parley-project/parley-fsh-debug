@@ -270,6 +270,39 @@ public class TestDebugSession {
 	}
 
 	@Test
+	public void aLogPointSaysItsMessageAndTheScriptGoesOn() throws Exception {
+		breakpoint(2).setLogMessage("i is $i of ${n}");
+		start("n=3\nfor i in 1 2 3; do\n  echo $i\ndone\n");
+		assertEquals(0, finished.get(10, TimeUnit.SECONDS));
+		assertNull(listener.pauses.poll());
+		assertEquals(List.of("2: i is 1 of 3", "2: i is 2 of 3", "2: i is 3 of 3"), listener.logs);
+	}
+
+	@Test
+	public void aLogPointHasItsConditionAndHitCount() throws Exception {
+		Breakpoint bp = breakpoint(1);
+		bp.setLogMessage("at $i");
+		bp.setConditional(true);
+		bp.setCondition("[ $i -gt 1 ]");
+		bp.setHitCount(true);
+		bp.setHitCount(2);
+		start("for i in 1 2 3 4; do\n  echo $i\ndone\n");
+		assertEquals(0, finished.get(10, TimeUnit.SECONDS));
+		// i is 2 (the first time the condition holds), so hit 2 is i = 3
+		assertEquals(List.of("1: at 3", "1: at 4"), listener.logs);
+		assertNull(listener.pauses.poll());
+	}
+
+	@Test
+	public void aLogMessageThatCantBeExpandedIsSaidWithWhy() throws Exception {
+		breakpoint(1).setLogMessage("now $(date)");
+		start("x=1\necho a\n");
+		assertEquals(0, finished.get(10, TimeUnit.SECONDS));
+		assertEquals(1, listener.logs.size());
+		assertTrue(listener.logs.get(0).startsWith("1: now $(date) ("), listener.logs.get(0));
+	}
+
+	@Test
 	public void aBreakpointStopsOnceOnALine() throws Exception {
 		breakpoint(0);
 		start("x=1; x=2; x=3\ny=4\n");

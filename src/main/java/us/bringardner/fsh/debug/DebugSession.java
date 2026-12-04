@@ -46,6 +46,13 @@ public class DebugSession extends DebugContext {
 		/** A breakpoint's condition couldn't be evaluated (it stops anyway). Once per run per breakpoint. */
 		void conditionFailed(Breakpoint bp, int line, Exception error);
 
+		/**
+		 * A log point was hit (its condition and hit count allow it) and the script goes on:
+		 * this is what it says, its variables replaced by their values. Called on the script's thread.
+		 */
+		default void logged(Breakpoint bp, int line, String message) {
+		}
+
 		/** The script is about to leave the line it stopped on. Called on the thread that resumed it. */
 		void resuming();
 
@@ -422,7 +429,31 @@ public class DebugSession extends DebugContext {
 		if( bp.hasCondition() && !conditionHolds(bp, line, ctx)) {
 			return false;
 		}
-		return bp.countHit();
+		if( !bp.countHit() ) {
+			return false;
+		}
+		if( bp.hasLogMessage() ) {
+			// a log point says its message and the script goes on
+			listener.logged(bp, line, logMessage(bp, ctx));
+			return false;
+		}
+		return true;
+	}
+
+	/** A log point's message with its variables replaced; one that can't be is said as it is, and why. */
+	private String logMessage(Breakpoint bp, ShellContext ctx) {
+		String message = bp.getLogMessage();
+		if( !message.contains("$") ) {
+			return message;
+		}
+		evaluating = true;
+		try {
+			return DebugVariables.valueOf(ctx, message);
+		} catch (RuntimeException e) {
+			return message+" ("+e.getMessage()+")";
+		} finally {
+			evaluating = false;
+		}
 	}
 
 	/** True if the condition (a command, such as [ $i -gt 3 ]) succeeds; an error is true, as Loupe's, reported once a run. */

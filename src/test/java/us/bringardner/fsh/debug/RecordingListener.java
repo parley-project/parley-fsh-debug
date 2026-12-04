@@ -77,6 +77,13 @@ class RecordingListener implements DebugSession.Listener {
 		terminates++;
 	}
 
+	final List<String> logs = new CopyOnWriteArrayList<>();
+
+	@Override
+	public void logged(Breakpoint bp, int line, String message) {
+		logs.add(line+": "+message);
+	}
+
 	final List<String> watchpointHits = new CopyOnWriteArrayList<>();
 
 	@Override

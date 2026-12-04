@@ -26,6 +26,7 @@ public class Breakpoint {
 	private int actualHitCount = -1;
 	private boolean isHitCount=false;
 	private volatile boolean conditionErrorReported=false;
+	private String logMessage="";
 	
 	
 	/** How a breakpoint is changed, in either IDE's Breakpoints tab (its tooltip, its rows', its Edit... button's). */
@@ -65,6 +66,7 @@ public class Breakpoint {
 		other.condition = condition;
 		other.isHitCount = isHitCount;
 		other.targetHitCount = targetHitCount;
+		other.logMessage = logMessage;
 	}
 
 	public int getId() {
@@ -103,6 +105,24 @@ public class Breakpoint {
 	/** A condition is set (and not blank). */
 	public boolean hasCondition() {
 		return isConditional && condition != null && !condition.isBlank();
+	}
+
+	/**
+	 * What a log point says when it's hit (a $name or ${name} in it is replaced by the variable's
+	 * value as the shell does between double quotes); a log point doesn't stop the script. Empty
+	 * for an ordinary breakpoint.
+	 */
+	public String getLogMessage() {
+		return logMessage;
+	}
+
+	public void setLogMessage(String logMessage) {
+		this.logMessage = logMessage == null ? "" : logMessage;
+	}
+
+	/** This is a log point: a message is set (and not blank). */
+	public boolean hasLogMessage() {
+		return logMessage != null && !logMessage.isBlank();
 	}
 
 	/** A hit count is set. */
