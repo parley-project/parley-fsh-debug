@@ -114,6 +114,34 @@ public class TestScriptRun {
 		assertEquals(work+"\n"+work+"\n", out());
 	}
 
+	/** The variables a run is given are in the script's environment, its programs' too, and win over the shell's. */
+	@Test
+	public void environmentVariablesAreSetForTheScriptAndItsPrograms() throws Exception {
+		ShellEnvironment.setForTests(java.util.Map.of("WHO", "tony", "KEEP", "kept"));
+		try {
+			CompletableFuture<Result> result = new CompletableFuture<>();
+			java.util.Map<String,String> variables = new java.util.LinkedHashMap<>();
+			variables.put("WHO", "ann");
+			variables.put("GREETING", "hello there");
+			Result r = runToEnd(run("echo \"$GREETING $WHO $KEEP\"\nsh -c 'echo child $GREETING $WHO'\n", result).environment(variables), result);
+			assertNull(r.error());
+			assertEquals("hello there ann kept\nchild hello there ann\n", out());
+		} finally {
+			ShellEnvironment.setForTests(null);
+		}
+	}
+
+	@Test
+	public void aNameThatIsNotAVariableNameIsRefused() {
+		ScriptRun run = new ScriptRun("echo\n", (r, exitCode, ctx, error)->{});
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> run.environment(java.util.Map.of("A=B", "x")));
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> run.environment(java.util.Map.of("", "x")));
+		java.util.Map<String,String> noValue = new java.util.HashMap<>();
+		noValue.put("A", null);
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> run.environment(noValue));
+		run.environment(null);
+	}
+
 	/** A working directory that is not a directory ends the run with an error, before the script runs. */
 	@Test
 	public void aWorkingDirectoryThatIsNotADirectoryIsAnError() throws Exception {

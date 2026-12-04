@@ -18,6 +18,7 @@ import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -66,6 +67,7 @@ public class ScriptRun {
 	private String stdOutFile = "";
 	private String stdErrFile = "";
 	private String workingDirectory = "";
+	private Map<String,String> environment = new LinkedHashMap<>();
 	private InputStream in = System.in;
 	private PrintStream out = System.out;
 	private PrintStream err = System.err;
@@ -119,6 +121,31 @@ public class ScriptRun {
 	 */
 	public ScriptRun workingDirectory(String directory) {
 		workingDirectory = directory == null ? "" : directory.trim();
+		return this;
+	}
+
+	/**
+	 * Environment variables the script has besides the shell's own environment (ShellEnvironment's):
+	 * a variable with the same name as one of those has this value instead. They are set before
+	 * the startup file FSH_ENV names runs.
+	 * @param variables name to value, or null for none
+	 * @throws IllegalArgumentException a name is empty or has an '=' in it, or a value is null
+	 */
+	public ScriptRun environment(Map<String,String> variables) {
+		Map<String,String> copy = new LinkedHashMap<>();
+		if( variables != null ) {
+			for(Map.Entry<String,String> e : variables.entrySet()) {
+				String name = e.getKey();
+				if( name == null || name.isEmpty() || name.indexOf('=') >= 0 ) {
+					throw new IllegalArgumentException("Not a name of an environment variable: '"+name+"'");
+				}
+				if( e.getValue() == null ) {
+					throw new IllegalArgumentException("The environment variable "+name+" has no value");
+				}
+				copy.put(name, e.getValue());
+			}
+		}
+		environment = copy;
 		return this;
 	}
 
@@ -293,6 +320,9 @@ public class ScriptRun {
 	private Console createConsole() throws IOException {
 		Console console = new Console();
 		setUp(console, scriptName, arguments);
+		for(Map.Entry<String,String> e : environment.entrySet()) {
+			console.setEnvironmentVariable(e.getKey(), e.getValue());
+		}
 		if(!workingDirectory.isEmpty()) {
 			FileSource dir = FileSourceFactory.getDefaultFactory().createFileSource(workingDirectory);
 			if( !dir.isDirectory() ) {
