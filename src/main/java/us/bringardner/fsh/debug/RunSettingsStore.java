@@ -31,7 +31,7 @@ import us.bringardner.parley.files.FileSourceFactory;
 import us.bringardner.parley.files.fileproxy.FileProxyFactory;
 
 /**
- * The arguments and redirects of the user's scripts, kept apart from the scripts (in
+ * The arguments, working directory and redirects of the user's scripts, kept apart from the scripts (in
  * ~/.fsh-studio/run-settings, see SettingsFolder) so a script holds nothing but its code.
  * Fsh Studio and fshdb share it.
  * <ul>
@@ -49,7 +49,8 @@ import us.bringardner.parley.files.fileproxy.FileProxyFactory;
  * can share it. With nothing to keep there is no file.
  * <p>
  * The file has one line per script, fields separated by tabs (with \t, \n and \\ escaped):
- * last used (ms), script, arguments, standard input, output, error.
+ * last used (ms), script, arguments, standard input, output, error, working directory. A line
+ * from before the working directory was kept has six fields and an empty working directory.
  */
 public class RunSettingsStore {
 
@@ -59,8 +60,8 @@ public class RunSettingsStore {
 	private static final long DAY_MS = 24L*60*60*1000;
 	/** Using a script updates its entry's last-used time at most this often. */
 	static final long TOUCH_MS = 24L*60*60*1000;
-	private static final String HEADER = "# Fsh Studio and fshdb: the arguments and redirects scripts are run with,"
-			+ " one script per line (last used, script, arguments, stdin, stdout, stderr; tab-separated)";
+	private static final String HEADER = "# Fsh Studio and fshdb: the arguments, redirects and working directory scripts are run with,"
+			+ " one script per line (last used, script, arguments, stdin, stdout, stderr, working directory; tab-separated)";
 
 	private static volatile RunSettingsStore user;
 
@@ -320,7 +321,8 @@ public class RunSettingsStore {
 			} catch (NumberFormatException e) {
 				continue;
 			}
-			RunSettings s = new RunSettings(unescape(f[2]), unescape(f[3]), unescape(f[4]), unescape(f[5]));
+			RunSettings s = new RunSettings(unescape(f[2]), unescape(f[3]), unescape(f[4]), unescape(f[5]),
+					f.length > 6 ? unescape(f[6]) : "");
 			if( !s.isEmpty()) {
 				ret.put(unescape(f[1]), new Entry(s, used));
 			}
@@ -340,7 +342,8 @@ public class RunSettingsStore {
 			RunSettings s = e.getValue().settings;
 			b.append(e.getValue().lastUsed).append('\t').append(escape(e.getKey()))
 				.append('\t').append(escape(s.arguments())).append('\t').append(escape(s.stdIn()))
-				.append('\t').append(escape(s.stdOut())).append('\t').append(escape(s.stdErr())).append('\n');
+				.append('\t').append(escape(s.stdOut())).append('\t').append(escape(s.stdErr()))
+				.append('\t').append(escape(s.workingDirectory())).append('\n');
 		}
 		File tmp = new File(file.getParentFile(), file.getName()+".tmp");
 		try {

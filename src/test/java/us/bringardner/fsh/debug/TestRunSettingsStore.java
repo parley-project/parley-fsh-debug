@@ -49,6 +49,33 @@ public class TestRunSettingsStore {
 	}
 
 	@Test
+	public void keepsTheWorkingDirectory() throws Exception {
+		String a = script("a.sh");
+		RunSettings s = new RunSettings("x", "", "", "", "/tmp/work dir");
+		store().put(a, s);
+		assertEquals(s, store().get(a));
+		assertEquals("/tmp/work dir", store().get(a).workingDirectory());
+		assertFalse(s.isEmpty());
+
+		// a working directory alone is something to keep
+		String b = script("b.sh");
+		store().put(b, new RunSettings("", "", "", "", "/tmp"));
+		assertEquals("/tmp", store().get(b).workingDirectory());
+		assertEquals(2, store().size());
+	}
+
+	@Test
+	public void aLineWithoutAWorkingDirectoryIsReadWithNone() throws Exception {
+		String a = script("a.sh");
+		File file = dir.resolve("config").resolve("run-settings").toFile();
+		Files.createDirectories(file.getParentFile().toPath());
+		Files.writeString(file.toPath(), "1800000000000\t"+a+"\tone two\t\t/tmp/out\t\n");
+		RunSettings s = store().get(a);
+		assertEquals(new RunSettings("one two", "", "/tmp/out", ""), s);
+		assertEquals("", s.workingDirectory());
+	}
+
+	@Test
 	public void emptySettingsRemoveTheEntryAndAnEmptyStoreHasNoFile() throws Exception {
 		RunSettingsStore store = store();
 		String a = script("a.sh");

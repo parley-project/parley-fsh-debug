@@ -60,6 +60,10 @@ public final class ScriptDocument {
 		return settings.arguments();
 	}
 
+	public String workingDirectory() {
+		return settings.workingDirectory();
+	}
+
 	public String stdIn() {
 		return settings.stdIn();
 	}
