@@ -103,6 +103,30 @@ public class TestScriptRun {
 		}
 	}
 
+	/** The script starts in the directory it is given (pwd and $PWD say so). */
+	@Test
+	public void startsInTheWorkingDirectory() throws Exception {
+		Path work = Files.createDirectory(dir.resolve("work")).toRealPath();
+		CompletableFuture<Result> result = new CompletableFuture<>();
+		Result r = runToEnd(run("pwd\necho $PWD\n", result).workingDirectory(work.toString()), result);
+		assertNull(r.error());
+		assertEquals(0, r.exitCode());
+		assertEquals(work+"\n"+work+"\n", out());
+	}
+
+	/** A working directory that is not a directory ends the run with an error, before the script runs. */
+	@Test
+	public void aWorkingDirectoryThatIsNotADirectoryIsAnError() throws Exception {
+		Path file = dir.resolve("not-a-directory.txt");
+		Files.writeString(file, "text");
+		CompletableFuture<Result> result = new CompletableFuture<>();
+		Result r = runToEnd(run("echo ran\n", result).workingDirectory(file.toString()), result);
+		assertNotNull(r.error());
+		assertTrue(r.error().getMessage().contains("not a directory"), r.error().getMessage());
+		assertEquals(1, r.exitCode());
+		assertEquals("", out());
+	}
+
 	/**
 	 * What a debugger shows while nothing runs: the variables the next run starts with, as a
 	 * run's shell has them, without running FSH_ENV's file (and so nothing of the user's).

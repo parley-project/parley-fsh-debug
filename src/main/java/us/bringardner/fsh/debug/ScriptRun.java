@@ -65,6 +65,7 @@ public class ScriptRun {
 	private String stdInFile = "";
 	private String stdOutFile = "";
 	private String stdErrFile = "";
+	private String workingDirectory = "";
 	private InputStream in = System.in;
 	private PrintStream out = System.out;
 	private PrintStream err = System.err;
@@ -108,6 +109,16 @@ public class ScriptRun {
 		stdInFile = stdIn == null ? "" : stdIn.trim();
 		stdOutFile = stdOut == null ? "" : stdOut.trim();
 		stdErrFile = stdErr == null ? "" : stdErr.trim();
+		return this;
+	}
+
+	/**
+	 * The directory the script starts in: a path any file system understands, which must be a
+	 * directory (the run ends with an error if it isn't). "" or null for the directory a new shell
+	 * starts in, as before.
+	 */
+	public ScriptRun workingDirectory(String directory) {
+		workingDirectory = directory == null ? "" : directory.trim();
 		return this;
 	}
 
@@ -282,6 +293,13 @@ public class ScriptRun {
 	private Console createConsole() throws IOException {
 		Console console = new Console();
 		setUp(console, scriptName, arguments);
+		if(!workingDirectory.isEmpty()) {
+			FileSource dir = FileSourceFactory.getDefaultFactory().createFileSource(workingDirectory);
+			if( !dir.isDirectory() ) {
+				throw new IOException("The working directory is not a directory: "+workingDirectory);
+			}
+			console.setCurrentDirectory(dir);
+		}
 		console.setStdIn(in);
 		console.setStdOut(out);
 		console.setStdErr(err);
