@@ -311,20 +311,9 @@ public class RunSettingsStore {
 			if( line.isBlank() || line.startsWith("#")) {
 				continue;
 			}
-			String[] f = line.split("\t", -1);
-			if( f.length < 6 ) {
-				continue;
-			}
-			long used;
-			try {
-				used = Long.parseLong(f[0]);
-			} catch (NumberFormatException e) {
-				continue;
-			}
-			RunSettings s = new RunSettings(unescape(f[2]), unescape(f[3]), unescape(f[4]), unescape(f[5]),
-					f.length > 6 ? unescape(f[6]) : "");
-			if( !s.isEmpty()) {
-				ret.put(unescape(f[1]), new Entry(s, used));
+			Parsed p = parse(line);
+			if( p != null && !p.settings.isEmpty()) {
+				ret.put(p.script, new Entry(p.settings, p.lastUsed));
 			}
 		}
 		return ret;
@@ -339,11 +328,7 @@ public class RunSettingsStore {
 		}
 		StringBuilder b = new StringBuilder(HEADER).append('\n');
 		for(Map.Entry<String,Entry> e : entries.entrySet()) {
-			RunSettings s = e.getValue().settings;
-			b.append(e.getValue().lastUsed).append('\t').append(escape(e.getKey()))
-				.append('\t').append(escape(s.arguments())).append('\t').append(escape(s.stdIn()))
-				.append('\t').append(escape(s.stdOut())).append('\t').append(escape(s.stdErr()))
-				.append('\t').append(escape(s.workingDirectory())).append('\n');
+			b.append(format(e.getValue().lastUsed, e.getKey(), e.getValue().settings));
 		}
 		File tmp = new File(file.getParentFile(), file.getName()+".tmp");
 		try {
@@ -356,6 +341,91 @@ public class RunSettingsStore {
 		} finally {
 			Files.deleteIfExists(tmp.toPath());
 		}
+	}
+
+	// ---- one line, shared by the store and a run settings file
+
+	private static final class Parsed {
+		final long lastUsed;
+		final String script;
+		final RunSettings settings;
+
+		Parsed(long lastUsed, String script, RunSettings settings) {
+			this.lastUsed = lastUsed;
+			this.script = script;
+			this.settings = settings;
+		}
+	}
+
+	/** A line of the file as it is written (with its line end). */
+	private static String format(long lastUsed, String script, RunSettings s) {
+		return lastUsed+"\t"+escape(script)+"\t"+escape(s.arguments())+"\t"+escape(s.stdIn())+"\t"+escape(s.stdOut())
+				+"\t"+escape(s.stdErr())+"\t"+escape(s.workingDirectory())+"\n";
+	}
+
+	/** A line of the file, or null if it isn't one (a line without a working directory has none). */
+	private static Parsed parse(String line) {
+		String[] f = line.split("\t", -1);
+		if( f.length < 6 ) {
+			return null;
+		}
+		long used;
+		try {
+			used = Long.parseLong(f[0]);
+		} catch (NumberFormatException e) {
+			return null;
+		}
+		return new Parsed(used, unescape(f[1]), new RunSettings(unescape(f[2]), unescape(f[3]), unescape(f[4]), unescape(f[5]),
+				f.length > 6 ? unescape(f[6]) : ""));
+	}
+
+	// ---- a run settings file: one script's settings, in the store's format
+
+	private static final String FILE_HEADER = "# Fsh run settings for one script (Fsh Studio: Run > Run Settings..., fshdb --settings):"
+			+ " last used, script, arguments, stdin, stdout, stderr, working directory; tab-separated";
+
+	/**
+	 * Writes a run settings file: the settings of one script, in the store's format, so the file
+	 * can be read by {@link #readFile(File)} on another computer. The settings can be empty.
+	 * @param script the script they are for (it is kept for whoever reads the file; it isn't used to read them back)
+	 */
+	public static void writeFile(File file, String script, RunSettings settings) throws IOException {
+		File dir = file.getAbsoluteFile().getParentFile();
+		if( dir != null && !dir.exists()) {
+			dir.mkdirs();
+		}
+		String text = FILE_HEADER+"\n"+format(System.currentTimeMillis(), script == null ? "" : script, settings);
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * Reads a run settings file ({@link #writeFile}), which has the settings of one script.
+	 * @return its settings, whichever script they were saved for
+	 * @throws IOException if it can't be read, has no settings line, or has the settings of
+	 *         more than one script (it isn't a run settings file but a store: it can't be known which to use)
+	 */
+	public static RunSettings readFile(File file) throws IOException {
+		if( !file.isFile() ) {
+			throw new IOException("No run settings file: "+file);
+		}
+		Parsed found = null;
+		for(String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+			if( line.isBlank() || line.startsWith("#")) {
+				continue;
+			}
+			Parsed p = parse(line);
+			if( p == null ) {
+				continue;
+			}
+			if( found != null ) {
+				throw new IOException(file+" has the run settings of more than one script; a run settings file has one");
+			}
+			found = p;
+		}
+		if( found == null ) {
+			throw new IOException(file+" has no run settings (Fsh Studio saves one with Run > Run Settings...)");
+		}
+		return found.settings;
 	}
 
 	static String escape(String s) {

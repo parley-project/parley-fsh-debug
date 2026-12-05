@@ -2,9 +2,11 @@ package us.bringardner.fsh.debug;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicLong;
@@ -46,6 +48,41 @@ public class TestRunSettingsStore {
 		store().put(a, s);
 		assertEquals(s, store().get(a));
 		assertEquals(RunSettings.NONE, store().get(script("other.sh")));
+	}
+
+	@Test
+	public void aRunSettingsFileHoldsOneScriptsSettingsAndIsReadBackWhateverTheScript() throws Exception {
+		File file = dir.resolve("out").resolve("run.conf").toFile();
+		RunSettings s = new RunSettings("one \"two three\"", "/in put", "/tmp/out\tfile", "C:\\err", "/opt/work dir");
+		RunSettingsStore.writeFile(file, "/some/where/demo.fsh", s);
+		assertEquals(s, RunSettingsStore.readFile(file));
+		// (a Studio store line is a run settings file too: the same format)
+		RunSettings a = new RunSettings("x y", "", "", "", "/tmp/w");
+		store().put(script("a.sh"), a);
+		assertEquals(a, RunSettingsStore.readFile(dir.resolve("config").resolve("run-settings").toFile()));
+	}
+
+	@Test
+	public void emptySettingsAreWrittenToARunSettingsFileAndReadBackEmpty() throws Exception {
+		File file = dir.resolve("empty.conf").toFile();
+		RunSettingsStore.writeFile(file, "demo.fsh", RunSettings.NONE);
+		assertTrue(file.isFile());
+		assertTrue(RunSettingsStore.readFile(file).isEmpty());
+	}
+
+	@Test
+	public void aRunSettingsFileWithoutSettingsOrWithSeveralScriptsOrMissingIsRefused() throws Exception {
+		File none = dir.resolve("none.conf").toFile();
+		Files.writeString(none.toPath(), "# only a comment\n");
+		assertTrue(assertThrows(IOException.class, () -> RunSettingsStore.readFile(none)).getMessage().contains("no run settings"));
+
+		RunSettingsStore store = store();
+		store.put(script("a.sh"), args("a"));
+		store.put(script("b.sh"), args("b"));
+		File two = dir.resolve("config").resolve("run-settings").toFile();
+		assertTrue(assertThrows(IOException.class, () -> RunSettingsStore.readFile(two)).getMessage().contains("more than one script"));
+
+		assertThrows(IOException.class, () -> RunSettingsStore.readFile(dir.resolve("missing.conf").toFile()));
 	}
 
 	@Test

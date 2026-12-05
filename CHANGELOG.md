@@ -2,6 +2,13 @@
 
 ## 1.1.0 (unreleased)
 
+### Added (2026-12-05: run settings file)
+
+- `RunSettingsStore.writeFile(file, script, settings)` and `readFile(file)`: one script's run settings (arguments, redirects,
+  working directory) in a file in the store's own format, so Fsh Studio can save it and `fshdb --settings` on another computer can
+  read it. A Studio store with the settings of one script is a run settings file too; one with several is refused. The store and the
+  file share one line reader and writer (`parse`, `format`); the store's file is unchanged.
+
 ### Changed (2026-12-01: inherits parley-parent)
 
 - The pom inherits parley-parent (the groupId stays `us.bringardner`), so the license, developer, scm and the
