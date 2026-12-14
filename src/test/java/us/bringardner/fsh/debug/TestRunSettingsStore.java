@@ -31,6 +31,10 @@ public class TestRunSettingsStore {
 		return new RunSettingsStore(dir.resolve("config").resolve("run-settings").toFile(), now::get);
 	}
 
+	private static FileSource fs(Path p) throws IOException {
+		return FileSourceFactory.getDefaultFactory().createFileSource(p.toString());
+	}
+
 	private String script(String name) throws Exception {
 		Path p = dir.resolve(name);
 		Files.writeString(p, "echo\n");
@@ -52,19 +56,19 @@ public class TestRunSettingsStore {
 
 	@Test
 	public void aRunSettingsFileHoldsOneScriptsSettingsAndIsReadBackWhateverTheScript() throws Exception {
-		File file = dir.resolve("out").resolve("run.conf").toFile();
+		FileSource file = fs(dir.resolve("out").resolve("run.conf"));
 		RunSettings s = new RunSettings("one \"two three\"", "/in put", "/tmp/out\tfile", "C:\\err", "/opt/work dir");
 		RunSettingsStore.writeFile(file, "/some/where/demo.fsh", s);
 		assertEquals(s, RunSettingsStore.readFile(file));
 		// (a Studio store line is a run settings file too: the same format)
 		RunSettings a = new RunSettings("x y", "", "", "", "/tmp/w");
 		store().put(script("a.sh"), a);
-		assertEquals(a, RunSettingsStore.readFile(dir.resolve("config").resolve("run-settings").toFile()));
+		assertEquals(a, RunSettingsStore.readFile(fs(dir.resolve("config").resolve("run-settings"))));
 	}
 
 	@Test
 	public void emptySettingsAreWrittenToARunSettingsFileAndReadBackEmpty() throws Exception {
-		File file = dir.resolve("empty.conf").toFile();
+		FileSource file = fs(dir.resolve("empty.conf"));
 		RunSettingsStore.writeFile(file, "demo.fsh", RunSettings.NONE);
 		assertTrue(file.isFile());
 		assertTrue(RunSettingsStore.readFile(file).isEmpty());
@@ -72,17 +76,18 @@ public class TestRunSettingsStore {
 
 	@Test
 	public void aRunSettingsFileWithoutSettingsOrWithSeveralScriptsOrMissingIsRefused() throws Exception {
-		File none = dir.resolve("none.conf").toFile();
-		Files.writeString(none.toPath(), "# only a comment\n");
+		Path nonePath = dir.resolve("none.conf");
+		Files.writeString(nonePath, "# only a comment\n");
+		FileSource none = fs(nonePath);
 		assertTrue(assertThrows(IOException.class, () -> RunSettingsStore.readFile(none)).getMessage().contains("no run settings"));
 
 		RunSettingsStore store = store();
 		store.put(script("a.sh"), args("a"));
 		store.put(script("b.sh"), args("b"));
-		File two = dir.resolve("config").resolve("run-settings").toFile();
+		FileSource two = fs(dir.resolve("config").resolve("run-settings"));
 		assertTrue(assertThrows(IOException.class, () -> RunSettingsStore.readFile(two)).getMessage().contains("more than one script"));
 
-		assertThrows(IOException.class, () -> RunSettingsStore.readFile(dir.resolve("missing.conf").toFile()));
+		assertThrows(IOException.class, () -> RunSettingsStore.readFile(fs(dir.resolve("missing.conf"))));
 	}
 
 	@Test

@@ -14,6 +14,8 @@ package us.bringardner.fsh.debug;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -386,16 +388,18 @@ public class RunSettingsStore {
 
 	/**
 	 * Writes a run settings file: the settings of one script, in the store's format, so the file
-	 * can be read by {@link #readFile(File)} on another computer. The settings can be empty.
+	 * can be read by {@link #readFile(FileSource)} on another computer. The settings can be empty.
 	 * @param script the script they are for (it is kept for whoever reads the file; it isn't used to read them back)
 	 */
-	public static void writeFile(File file, String script, RunSettings settings) throws IOException {
-		File dir = file.getAbsoluteFile().getParentFile();
+	public static void writeFile(FileSource file, String script, RunSettings settings) throws IOException {
+		FileSource dir = file.getParentFile();
 		if( dir != null && !dir.exists()) {
 			dir.mkdirs();
 		}
 		String text = FILE_HEADER+"\n"+format(System.currentTimeMillis(), script == null ? "" : script, settings);
-		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		try (OutputStream out = file.getOutputStream()) {
+			out.write(text.getBytes(StandardCharsets.UTF_8));
+		}
 	}
 
 	/**
@@ -404,12 +408,16 @@ public class RunSettingsStore {
 	 * @throws IOException if it can't be read, has no settings line, or has the settings of
 	 *         more than one script (it isn't a run settings file but a store: it can't be known which to use)
 	 */
-	public static RunSettings readFile(File file) throws IOException {
+	public static RunSettings readFile(FileSource file) throws IOException {
 		if( !file.isFile() ) {
-			throw new IOException("No run settings file: "+file);
+			throw new IOException("No run settings file: "+file.getAbsolutePath());
 		}
 		Parsed found = null;
-		for(String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+		String content;
+		try (InputStream in = file.getInputStream()) {
+			content = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+		}
+		for(String line : content.split("\\R")) {
 			if( line.isBlank() || line.startsWith("#")) {
 				continue;
 			}
@@ -418,12 +426,12 @@ public class RunSettingsStore {
 				continue;
 			}
 			if( found != null ) {
-				throw new IOException(file+" has the run settings of more than one script; a run settings file has one");
+				throw new IOException(file.getAbsolutePath()+" has the run settings of more than one script; a run settings file has one");
 			}
 			found = p;
 		}
 		if( found == null ) {
-			throw new IOException(file+" has no run settings (Fsh Studio saves one with Run > Run Settings...)");
+			throw new IOException(file.getAbsolutePath()+" has no run settings (Fsh Studio saves one with Run > Run Settings...)");
 		}
 		return found.settings;
 	}
